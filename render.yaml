@@ -1,0 +1,55 @@
+# Render Blueprint — API (Web Service) + Frontend (Static Site)
+# After first deploy: set DATABASE_URL (and optional GOOGLE_SERVICE_ACCOUNT_KEY) in the dashboard.
+# Docs: https://render.com/docs/blueprint-spec
+
+services:
+  - type: web
+    name: hrm-api
+    runtime: node
+    region: singapore
+    plan: free
+    rootDir: .
+    buildCommand: npx --yes pnpm@9.15.9 install --no-frozen-lockfile --ignore-scripts && node artifacts/api-server/build.mjs
+    startCommand: node artifacts/api-server/dist/index.mjs
+    healthCheckPath: /api/healthz
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "10000"
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 1d
+      - key: FRONTEND_URL
+        fromService:
+          type: web
+          name: hrm-web
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: REDIS_URL
+        sync: false
+      - key: GOOGLE_SERVICE_ACCOUNT_KEY
+        sync: false
+
+  - type: web
+    name: hrm-web
+    runtime: static
+    rootDir: .
+    buildCommand: npx --yes pnpm@9.15.9 install --no-frozen-lockfile --ignore-scripts && pnpm --filter @workspace/hrms run build
+    staticPublishPath: artifacts/hrms/dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /*
+        name: Cache-Control
+        value: public, max-age=0, must-revalidate
+    envVars:
+      - key: VITE_API_URL
+        fromService:
+          type: web
+          name: hrm-api
+          envVarKey: RENDER_EXTERNAL_URL
