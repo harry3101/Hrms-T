@@ -9,7 +9,12 @@ services:
     region: singapore
     plan: free
     rootDir: .
-    buildCommand: npx --yes pnpm@9.15.9 install --no-frozen-lockfile --ignore-scripts && node artifacts/api-server/build.mjs
+    # Install ALL deps (including build tools). NODE_ENV=production would skip them.
+    buildCommand: >
+      npm_config_production=false
+      PNPM_PROD=false
+      npx --yes pnpm@9.15.9 install --no-frozen-lockfile --prod=false
+      && pnpm --filter @workspace/api-server run build
     startCommand: node artifacts/api-server/dist/index.mjs
     healthCheckPath: /api/healthz
     envVars:
@@ -37,7 +42,11 @@ services:
     name: hrm-web
     runtime: static
     rootDir: .
-    buildCommand: npx --yes pnpm@9.15.9 install --no-frozen-lockfile --ignore-scripts && pnpm --filter @workspace/hrms run build
+    buildCommand: >
+      npm_config_production=false
+      PNPM_PROD=false
+      npx --yes pnpm@9.15.9 install --no-frozen-lockfile --prod=false
+      && pnpm --filter @workspace/hrms run build
     staticPublishPath: artifacts/hrms/dist
     routes:
       - type: rewrite
